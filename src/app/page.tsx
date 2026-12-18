@@ -153,6 +153,11 @@ export default function Home() {
   const [shareCardUrl, setShareCardUrl] = useState("");
   const [shareCardBlob, setShareCardBlob] = useState<Blob | null>(null);
   const [maximizedPost, setMaximizedPost] = useState<Post | null>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const heroGlowRef = useRef<HTMLDivElement>(null);
+  const heroDotRef = useRef<HTMLDivElement>(null);
+  const heroRingRef = useRef<HTMLDivElement>(null);
+  const heroRingLabelRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     if (!maximizedPost) return;
@@ -373,6 +378,123 @@ export default function Home() {
 
   const feedQuote = feedTab === "Topics" && topic !== "All" ? topicQuotes[topic] : feedQuotes[feedTab];
 
+  useEffect(() => {
+    const hero = heroRef.current;
+    if (!hero) return;
+
+    const finePointer = window.matchMedia("(pointer: fine)");
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!finePointer.matches || reducedMotion.matches) return;
+
+    const glow = heroGlowRef.current;
+    const dot = heroDotRef.current;
+    const ring = heroRingRef.current;
+    const ringLabel = heroRingLabelRef.current;
+    if (!glow || !dot || !ring || !ringLabel) return;
+
+    let frame = 0;
+    let active = false;
+    let lastSparkle = 0;
+    let mouseX = 0;
+    let mouseY = 0;
+    let glowX = 0;
+    let glowY = 0;
+    let ringX = 0;
+    let ringY = 0;
+
+    const setHover = (target: EventTarget | null) => {
+      const element = target instanceof Element ? target.closest("[data-cursor]") : null;
+      if (element) {
+        const label = element.getAttribute("data-cursor") || "";
+        const isPrimary = element.classList.contains("hero-button");
+        ringLabel.textContent = label;
+        ring.classList.add("is-hovering");
+        ring.classList.toggle("is-primary", isPrimary);
+      } else {
+        ringLabel.textContent = "";
+        ring.classList.remove("is-hovering", "is-primary");
+      }
+    };
+
+    const spawnSparkle = (x: number, y: number) => {
+      const symbols = ["✦", "✧", "✳", "♡", "·"];
+      const colors = ["#6B5BC4", "#C8563A", "#B8506A", "#2E8F8A", "#B7871F"];
+      const sparkle = document.createElement("span");
+      sparkle.className = "hero-sparkle";
+      sparkle.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+      sparkle.style.left = `${x}px`;
+      sparkle.style.top = `${y}px`;
+      sparkle.style.color = colors[Math.floor(Math.random() * colors.length)];
+      const drift = (Math.random() - 0.5) * 26;
+      sparkle.style.setProperty("--sparkle-drift", `${drift}px`);
+      hero.appendChild(sparkle);
+      window.setTimeout(() => sparkle.remove(), 900);
+    };
+
+    const animate = () => {
+      glowX += (mouseX - glowX) * 0.07;
+      glowY += (mouseY - glowY) * 0.07;
+      ringX += (mouseX - ringX) * 0.2;
+      ringY += (mouseY - ringY) * 0.2;
+
+      glow.style.transform = `translate3d(${glowX - 190}px, ${glowY - 190}px, 0)`;
+      ring.style.transform = `translate3d(${ringX - 18}px, ${ringY - 18}px, 0)`;
+      dot.style.transform = `translate3d(${mouseX - 4}px, ${mouseY - 4}px, 0)`;
+      frame = window.requestAnimationFrame(animate);
+    };
+
+    const onPointerEnter = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      active = true;
+      hero.classList.add("hero-cursor-active");
+      glow.classList.add("is-visible");
+      dot.classList.add("is-visible");
+      ring.classList.add("is-visible");
+      const rect = hero.getBoundingClientRect();
+      mouseX = ringX = glowX = event.clientX - rect.left;
+      mouseY = ringY = glowY = event.clientY - rect.top;
+      if (!frame) frame = window.requestAnimationFrame(animate);
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      if (!active) onPointerEnter(event);
+      const rect = hero.getBoundingClientRect();
+      mouseX = event.clientX - rect.left;
+      mouseY = event.clientY - rect.top;
+      setHover(event.target);
+
+      const now = performance.now();
+      if (now - lastSparkle > 70) {
+        spawnSparkle(mouseX, mouseY);
+        lastSparkle = now;
+      }
+    };
+
+    const onPointerLeave = () => {
+      active = false;
+      hero.classList.remove("hero-cursor-active");
+      glow.classList.remove("is-visible");
+      dot.classList.remove("is-visible");
+      ring.classList.remove("is-visible", "is-hovering", "is-primary");
+      ringLabel.textContent = "";
+      setHover(null);
+    };
+
+    hero.addEventListener("pointerenter", onPointerEnter);
+    hero.addEventListener("pointermove", onPointerMove);
+    hero.addEventListener("pointerleave", onPointerLeave);
+
+    return () => {
+      hero.removeEventListener("pointerenter", onPointerEnter);
+      hero.removeEventListener("pointermove", onPointerMove);
+      hero.removeEventListener("pointerleave", onPointerLeave);
+      window.cancelAnimationFrame(frame);
+      hero.querySelectorAll(".hero-sparkle").forEach((sparkle) => sparkle.remove());
+      hero.classList.remove("hero-cursor-active");
+    };
+  }, []);
+
   return (
     <main className="app">
       <header className="topbar">
@@ -389,18 +511,24 @@ export default function Home() {
         </div>
       </header>
 
-      <section className="hero" id="home" onPointerMove={(event) => {
+      <section className="hero" id="home" ref={heroRef} onPointerMove={(event) => {
         if (event.pointerType === "touch") return;
         const rect = event.currentTarget.getBoundingClientRect();
         const x = ((event.clientX - rect.left) / rect.width - 0.5) * 12;
         const y = ((event.clientY - rect.top) / rect.height - 0.5) * 8;
         setArtTilt({ x, y });
       }} onPointerLeave={() => setArtTilt({ x: 0, y: 0 })}>
+        <div className="hero-cursor-glow" ref={heroGlowRef} aria-hidden="true" />
+        <div className="hero-cursor-dot" ref={heroDotRef} aria-hidden="true" />
+        <div className="hero-cursor-ring" ref={heroRingRef} aria-hidden="true"><span ref={heroRingLabelRef} /></div>
         <div className="hero-copy">
-          <div className="eyebrow"><span className="eyebrow-dot" /> A little less alone</div>
+          <div className="eyebrow"><span className="eyebrow-dot" /> Anonymous. Gentle. Temporary.</div>
           <h1>Some things just<br />need to be <em>said.</em></h1>
           <p>A quiet corner of the internet for everything you’ve been holding in. No names. No judgement. Just people who get it.</p>
-          <button className="hero-button" onClick={() => setIsWriting(true)}>Let it out <ArrowUpRight size={17} /></button>
+          <div className="hero-actions">
+            <button className="hero-button" data-cursor="Write" onClick={() => setIsWriting(true)}>Let it out <ArrowUpRight size={17} /></button>
+            <a className="hero-secondary-link" data-cursor="Read" href="#feed">Read what others said</a>
+          </div>
           <div className="hero-note"><ShieldCheck size={15} /> No account. No identity. Posts disappear.</div>
         </div>
         <div className="hero-art" aria-hidden="true" style={{ transform: `translate3d(${artTilt.x * 0.35}px, ${artTilt.y * 0.35}px, 0) rotateX(${-artTilt.y * 0.35}deg) rotateY(${artTilt.x * 0.35}deg)` }}>
@@ -432,7 +560,7 @@ export default function Home() {
               </div>
             ))}
             <div className="sidebar-divider" />
-            <div className="sidebar-prompt"><span className="prompt-flower">✳</span><p>Something on your mind?</p><span>There’s room for it here.</span><button onClick={() => setIsWriting(true)}>Write anonymously <ArrowUpRight size={14} /></button></div>
+            <div className="sidebar-prompt"><span className="prompt-flower">✳</span><p>Something on your mind?</p><span>There’s room for it here.</span></div>
           </aside>
           <div className="post-list">
             <div className="feed-tabs" role="tablist" aria-label="Choose feed">
@@ -447,7 +575,7 @@ export default function Home() {
             ) : <AnimatePresence mode="popLayout">
               {visiblePosts.map((post, index) => (
                 <motion.article id={`post-${post.id}`} className="post" key={post.id} onPointerDown={() => startHold(post.id)} onPointerUp={endHold} onPointerCancel={endHold} onPointerLeave={endHold} onContextMenu={(event) => { event.preventDefault(); setOpenPostMenu(post.id); }} layout initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }} transition={{ duration: prefersReducedMotion ? 0 : 0.26, delay: prefersReducedMotion ? 0 : Math.min(index * 0.035, 0.14) }}>
-                  <div className="post-top"><div className="post-meta"><span className={`category-dot category-${post.category.toLowerCase()}`} /><span className="post-category">{post.category}</span><span className={`mood-tag mood-${moodForPost(post).toLowerCase()}`}>{moodForPost(post)}</span><span className="meta-separator">·</span><span>{relativeTime(post.createdAt)}</span>{post.isExample && <><span className="meta-separator">·</span><span className="example-label">Example</span></>}</div><div className="post-expiry"><Clock3 size={13} /> {remainingTime(post.expiresAt)}</div></div>
+                  <div className="post-top"><div className="post-meta"><span className={`category-dot category-${post.category.toLowerCase()}`} /><span className="post-category">{post.category}</span><span className={`mood-tag mood-${moodForPost(post).toLowerCase()}`}>{moodForPost(post)}</span><span className="meta-separator">·</span><span>{relativeTime(post.createdAt)}</span></div><div className="post-expiry"><Clock3 size={13} /> {remainingTime(post.expiresAt)}</div></div>
                   {post.warning && !showWarning && <button className="warning-cover" onClick={() => setShowWarning(true)}><Eye size={15} /> Content note: {post.warning}<span>Show post</span></button>}
                   {(!post.warning || showWarning) && <p className="post-content">{post.content}</p>}
                   <div className="post-bottom">
