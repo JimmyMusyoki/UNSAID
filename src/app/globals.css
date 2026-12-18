@@ -262,3 +262,55 @@ button { cursor:pointer; }
 .warning-cover,
 .crisis-modal,
 .post-menu-report:hover { color: var(--warning); }
+.floating-post-button {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  z-index: 30;
+  height: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 10px 30px rgba(38, 37, 34, 0.22);
+  padding: 0 18px 0 15px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+.floating-post-button:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 34px rgba(38, 37, 34, 0.26);
+}
+.floating-post-button:active { transform: translateY(-1px) scale(.97); }
+@media (max-width:680px) {
+  .floating-post-button {
+    width: 54px;
+    height: 54px;
+    right: 16px;
+    bottom: 16px;
+    padding: 0;
+    justify-content: center;
+  }
+  .floating-post-button span { display: none; }
+}
+.reaction.like-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+}
+.reaction.like-button.reacted,
+.reaction.like-button.reacted .heart-icon {
+  color: #e5484d;
+}
+.reaction.like-button.reacted {
+  background: rgba(229, 72, 77, 0.10);
+}
+.reaction.like-button:hover {
+  color: #e5484d;
+  background: rgba(229, 72, 77, 0.08);
+}

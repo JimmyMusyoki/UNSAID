@@ -34,12 +34,6 @@ const lifespans = [
   { label: "14 days", ms: 1_209_600_000 },
   { label: "30 days", ms: 2_592_000_000 },
 ];
-const reactionOptions: { key: ReactionKey; icon: string; label: string }[] = [
-  { key: "love", icon: "❤️", label: "Sending love" },
-  { key: "hug", icon: "🫂", label: "Sending a hug" },
-  { key: "understand", icon: "🥺", label: "I understand" },
-  { key: "strength", icon: "💪", label: "Stay strong" },
-];
 const starterPosts: Post[] = [
   { id:"example-1", category:"School", content:"I failed the unit I studied hardest for. My parents think I'm doing fine, and every call home makes the lie a bit heavier.", createdAt:Date.now()-13*60_000, expiresAt:Date.now()+8*86_400_000, reactions:{love:18,hug:12,understand:27,strength:4}, mine:[], replyCount:0, isExample:true },
   { id:"example-2", category:"School", content:"Everyone in my class seems to understand coding except me. I nod, copy the notes, then stare at a blank screen at night.", createdAt:Date.now()-51*60_000, expiresAt:Date.now()+2*86_400_000, reactions:{love:32,hug:21,understand:19,strength:9}, mine:[], replyCount:0, isExample:true },
@@ -454,7 +448,12 @@ export default function Home() {
                   {post.warning && !showWarning && <button className="warning-cover" onClick={() => setShowWarning(true)}><Eye size={15} /> Content note: {post.warning}<span>Show post</span></button>}
                   {(!post.warning || showWarning) && <p className="post-content">{post.content}</p>}
                   <div className="post-bottom">
-                    <div className="reaction-row">{reactionOptions.map((reaction) => <button key={reaction.key} className={`reaction ${post.mine.includes(reaction.key) ? "reacted" : ""}`} onClick={() => react(post.id, reaction.key)} aria-label={`${reaction.label}, ${post.reactions[reaction.key]} reactions`} title={reaction.label}><span className="reaction-icon" aria-hidden="true">{reaction.icon}</span><span className="reaction-count">{post.reactions[reaction.key]}</span></button>)}</div>
+                    <div className="reaction-row">
+                      <button className={`reaction like-button ${post.mine.includes("love") ? "reacted" : ""}`} onClick={() => react(post.id, "love")} aria-label={`Like post, ${post.reactions.love} likes`} title="Like">
+                        <Heart className="heart-icon" size={18} fill={post.mine.includes("love") ? "currentColor" : "none"} strokeWidth={1.8} />
+                        <span className="reaction-count">{post.reactions.love}</span>
+                      </button>
+                    </div>
                     <div className="post-actions"><button className="share-button" onClick={() => sharePost(post)} aria-label="Share this post"><Share2 size={14} /></button><button className="post-menu-button" onClick={() => setOpenPostMenu(openPostMenu === post.id ? "" : post.id)} aria-label="Post options">•••</button></div>
                     {openPostMenu === post.id && <div className="post-menu"><button onClick={() => hidePost(post.id)}>Hide post</button><button onClick={() => muteTopic(post.category)}>Mute {post.category}</button><button className="post-menu-report" onClick={() => reportPost(post.id)}><Flag size={12} /> Report post</button></div>}
                   </div>
@@ -481,7 +480,7 @@ export default function Home() {
           {warning && <input className="warning-input" value={warning} onChange={(event) => setWarning(event.target.value)} maxLength={64} aria-label="Content note text" />}
           <div className="form-row expiry-row"><div><span className="form-label">Your words will stay for</span><span className="form-hint">Then they’re gone. No archive.</span></div><select className="expiry-select" value={lifespan} onChange={(event) => setLifespan(event.target.value)} aria-label="Choose expiration"><option>24 hours</option><option>3 days</option><option>7 days</option><option>14 days</option><option>30 days</option><option>Custom</option></select></div>
           {lifespan === "Custom" && <input type="datetime-local" className="warning-input date-input" value={customDate} onChange={(event) => setCustomDate(event.target.value)} min={new Date().toISOString().slice(0, 16)} aria-label="Custom expiration date and time" />}
-          <div className="form-row"><span className="form-label">How does this feel?</span><div className="mood-pills">{["Sad", "Anxious", "Hopeful", "Calm"].map((item) => <button key={item} type="button" className={`mood-option mood-${item.toLowerCase()} ${mood === item ? "chosen" : ""}`} onClick={() => setMood(item)}>{item}</button>)}</div></div>
+          <div className="form-row"><span className="form-label">How does this feel?</span><div className="mood-pills">{(["Sad", "Anxious", "Hopeful", "Calm"] as Mood[]).map((item) => <button key={item} type="button" className={`mood-option mood-${item.toLowerCase()} ${mood === item ? "chosen" : ""}`} onClick={() => setMood(item)}>{item}</button>)}</div></div>
           <button className="publish-button" disabled={!content.trim()} onClick={publish}><Send size={16} /> Publish anonymously</button>
           <div className="modal-privacy"><ShieldCheck size={14} /> No account. No identity. Just your words.</div>
         </motion.section>
@@ -492,6 +491,7 @@ export default function Home() {
           <span className="crisis-icon">✳</span><h2 id="crisis-title">You don't have to carry this alone.</h2><p>Your words have been held for review. If you might be in immediate danger, contact local emergency services now.</p><div className="crisis-actions"><a href="https://findahelpline.com" target="_blank" rel="noreferrer">Find a crisis helpline</a><a href="tel:988">Call or text 988</a></div><button onClick={() => setCrisisNotice(false)}>I'm okay to keep browsing</button>
         </motion.section>
       </motion.div>}</AnimatePresence>
+      <button className="floating-post-button" onClick={() => setIsWriting(true)} aria-label="Write an anonymous post"><Plus size={18} strokeWidth={2.2} /><span>Let it out</span></button>
     </main>
   );
 }
