@@ -2,12 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ArrowDown, ArrowLeft, ArrowUpRight, Check, ChevronDown, Clock3, Eye, EyeOff, Flag, Heart, Menu, Moon, Plus, Send, Share2, ShieldCheck, Sparkles, Sun, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUpRight, Check, Clock3, Eye, Flag, Menu, Plus, Send, Share2, ShieldCheck, Volume2, VolumeX, Wind, X, MessageCircle, Heart, Maximize2 } from "lucide-react";
 
 type Category = "School" | "Work" | "Relationships" | "Family" | "Friendship" | "Loss" | "Money" | "Wins" | "Spiritual" | "Other";
 type FeedTab = "For You" | "New" | "Needs Support" | "Top This Week" | "Topics";
-type ReactionKey = "love" | "hug" | "understand" | "strength";
-type Mood = "Sad" | "Anxious" | "Hopeful" | "Calm";
+type ReactionKey = "feel" | "hug" | "proud" | "love" | "understand" | "strength";
+type Mood = "heavy" | "angry" | "numb" | "okay" | "hopeful";
 type Post = {
   id: string;
   category: Category;
@@ -15,7 +15,7 @@ type Post = {
   createdAt: number;
   expiresAt: number;
   warning?: string;
-  reactions: Record<ReactionKey, number>;
+  reactions: Partial<Record<ReactionKey, number>>;
   mine: ReactionKey[];
   replyCount: number;
   reported?: boolean;
@@ -28,58 +28,56 @@ type Post = {
 const categories: Category[] = ["School", "Work", "Relationships", "Family", "Friendship", "Loss", "Money", "Wins", "Spiritual", "Other"];
 const feedTabs: FeedTab[] = ["For You", "New", "Needs Support", "Top This Week", "Topics"];
 const lifespans = [
+  { label: "1 hour", ms: 3_600_000 },
   { label: "24 hours", ms: 86_400_000 },
-  { label: "3 days", ms: 259_200_000 },
   { label: "7 days", ms: 604_800_000 },
-  { label: "14 days", ms: 1_209_600_000 },
-  { label: "30 days", ms: 2_592_000_000 },
 ];
 const starterPosts: Post[] = [
-  { id:"example-1", category:"School", content:"I failed the unit I studied hardest for. My parents think I'm doing fine, and every call home makes the lie a bit heavier.", createdAt:Date.now()-13*60_000, expiresAt:Date.now()+8*86_400_000, reactions:{love:18,hug:12,understand:27,strength:4}, mine:[], replyCount:0, isExample:true },
-  { id:"example-2", category:"School", content:"Everyone in my class seems to understand coding except me. I nod, copy the notes, then stare at a blank screen at night.", createdAt:Date.now()-51*60_000, expiresAt:Date.now()+2*86_400_000, reactions:{love:32,hug:21,understand:19,strength:9}, mine:[], replyCount:0, isExample:true },
-  { id:"example-3", category:"School", content:"I might defer this semester because of fees. I keep telling friends I'm just busy.", createdAt:Date.now()-2*3_600_000, expiresAt:Date.now()+17*86_400_000, reactions:{love:9,hug:6,understand:24,strength:11}, mine:[], replyCount:5, isExample:true },
-  { id:"example-4", category:"School", content:"I graduated last week and clapped for myself in the mirror. Nobody from home could make it. I'm proud and lonely at once.", createdAt:Date.now()-5*3_600_000, expiresAt:Date.now()+5*86_400_000, reactions:{love:41,hug:14,understand:36,strength:7}, mine:[], replyCount:0, isExample:true },
-  { id:"example-5", category:"School", content:"I asked a question in class today after a whole term of silence. My voice shook, but I did it.", createdAt:Date.now()-8*60_000, expiresAt:Date.now()+12*86_400_000, reactions:{love:26,hug:8,understand:12,strength:31}, mine:[], replyCount:8, isExample:true },
-  { id:"example-6", category:"Work", content:"Sixty applications, two replies, both no. I still iron my shirt some mornings so I feel like someone with somewhere to go.", createdAt:Date.now()-70*60_000, expiresAt:Date.now()+3*86_400_000, reactions:{love:22,hug:17,understand:15,strength:10}, mine:[], replyCount:1, isExample:true },
-  { id:"example-7", category:"Work", content:"My boss praised a colleague for my idea. I smiled. I've replayed it all week.", createdAt:Date.now()-3*3_600_000, expiresAt:Date.now()+9*86_400_000, reactions:{love:13,hug:19,understand:31,strength:6}, mine:[], replyCount:0, isExample:true },
-  { id:"example-8", category:"Work", content:"I got the job and I'm terrified they'll discover they chose wrong.", createdAt:Date.now()-9*3_600_000, expiresAt:Date.now()+6*86_400_000, reactions:{love:38,hug:29,understand:26,strength:8}, mine:[], replyCount:11, isExample:true },
-  { id:"example-9", category:"Work", content:"My small business had zero sales today. I don't know if I'm being patient or foolish.", createdAt:Date.now()-26*60_000, expiresAt:Date.now()+14*86_400_000, reactions:{love:15,hug:11,understand:18,strength:14}, mine:[], replyCount:0, isExample:true },
-  { id:"example-10", category:"Work", content:"I earned my first salary and sent my mum some. She cried on the phone, and then I did too.", createdAt:Date.now()-4*3_600_000, expiresAt:Date.now()+4*86_400_000, reactions:{love:44,hug:21,understand:8,strength:16}, mine:[], replyCount:6, isExample:true },
-  { id:"example-11", category:"Family", content:"I'm the firstborn. Everyone brings me their problems and I don't know where to take mine.", createdAt:Date.now()-34*60_000, expiresAt:Date.now()+11*86_400_000, reactions:{love:28,hug:24,understand:14,strength:20}, mine:[], replyCount:3, isExample:true },
-  { id:"example-12", category:"Family", content:"Dad and I only talk about football. I wish one of us knew how to start something else.", createdAt:Date.now()-18*3_600_000, expiresAt:Date.now()+7*86_400_000, reactions:{love:24,hug:31,understand:42,strength:12}, mine:[], replyCount:0, isExample:true },
-  { id:"example-13", category:"Family", content:"My parents argue quietly now. Somehow that scares me more than the shouting.", createdAt:Date.now()-21*60_000, expiresAt:Date.now()+10*86_400_000, reactions:{love:33,hug:19,understand:38,strength:7}, mine:[], replyCount:4, isExample:true },
-  { id:"example-14", category:"Family", content:"I moved to the city and miss the noise I used to complain about.", createdAt:Date.now()-6*3_600_000, expiresAt:Date.now()+13*86_400_000, reactions:{love:35,hug:27,understand:22,strength:9}, mine:[], replyCount:2, isExample:true },
-  { id:"example-15", category:"Family", content:"My little sister said she wants to be like me. I'm trying to become someone worth copying.", createdAt:Date.now()-42*60_000, expiresAt:Date.now()+16*86_400_000, reactions:{love:48,hug:18,understand:16,strength:35}, mine:[], replyCount:7, isExample:true },
-  { id:"example-16", category:"Relationships", content:"We didn't fight. We just replied slower and slower until there was nothing left to answer.", createdAt:Date.now()-29*60_000, expiresAt:Date.now()+6*86_400_000, reactions:{love:37,hug:31,understand:44,strength:8}, mine:[], replyCount:6, isExample:true },
-  { id:"example-17", category:"Relationships", content:"I like my best friend, and I'd rather ache than lose them.", createdAt:Date.now()-7*3_600_000, expiresAt:Date.now()+8*86_400_000, reactions:{love:29,hug:35,understand:41,strength:13}, mine:[], replyCount:5, isExample:true },
-  { id:"example-18", category:"Relationships", content:"It's been eight months and I still save memes to send you.", createdAt:Date.now()-11*60_000, expiresAt:Date.now()+15*86_400_000, reactions:{love:42,hug:26,understand:30,strength:7}, mine:[], replyCount:0, isExample:true },
-  { id:"example-19", category:"Relationships", content:"I apologised first this time. It was hard, and it was worth it.", createdAt:Date.now()-48*60_000, expiresAt:Date.now()+9*86_400_000, reactions:{love:25,hug:20,understand:19,strength:24}, mine:[], replyCount:3, isExample:true },
-  { id:"example-20", category:"Relationships", content:"Someone asked if I got home safe. I didn't know how much I'd missed being asked.", createdAt:Date.now()-2*3_600_000, expiresAt:Date.now()+11*86_400_000, reactions:{love:39,hug:33,understand:28,strength:12}, mine:[], replyCount:2, isExample:true },
-  { id:"example-21", category:"Friendship", content:"I'm the friend who plans everything. I stopped for a month and my phone went quiet.", createdAt:Date.now()-16*60_000, expiresAt:Date.now()+7*86_400_000, reactions:{love:31,hug:27,understand:36,strength:14}, mine:[], replyCount:0, isExample:true },
-  { id:"example-22", category:"Friendship", content:"Everyone's lives are moving: weddings, jobs, travel. I'm happy for them and I feel left at the stage.", createdAt:Date.now()-4*3_600_000, expiresAt:Date.now()+12*86_400_000, reactions:{love:20,hug:32,understand:43,strength:9}, mine:[], replyCount:4, isExample:true },
-  { id:"example-23", category:"Friendship", content:"I laughed all evening, got home and felt empty. I don't know why.", createdAt:Date.now()-1*3_600_000, expiresAt:Date.now()+5*86_400_000, reactions:{love:16,hug:38,understand:46,strength:11}, mine:[], replyCount:0, isExample:true },
-  { id:"example-24", category:"Friendship", content:"An old friend called after three years. We picked up like it was Tuesday.", createdAt:Date.now()-36*60_000, expiresAt:Date.now()+14*86_400_000, reactions:{love:47,hug:30,understand:21,strength:17}, mine:[], replyCount:5, isExample:true },
-  { id:"example-25", category:"Friendship", content:"I want to tell my friends I'm struggling, but I'm known as the funny one.", createdAt:Date.now()-8*3_600_000, expiresAt:Date.now()+3*86_400_000, reactions:{love:23,hug:40,understand:48,strength:15}, mine:[], replyCount:0, isExample:true },
-  { id:"example-26", category:"Loss", content:"I still have my grandmother's number. I'm not ready for my phone to forget her.", createdAt:Date.now()-22*60_000, expiresAt:Date.now()+18*86_400_000, reactions:{love:46,hug:50,understand:39,strength:12}, mine:[], replyCount:8, isExample:true },
-  { id:"example-27", category:"Loss", content:"People stopped asking after a month. I hadn't stopped missing him.", createdAt:Date.now()-5*3_600_000, expiresAt:Date.now()+6*86_400_000, reactions:{love:34,hug:44,understand:52,strength:10}, mine:[], replyCount:7, isExample:true },
-  { id:"example-28", category:"Loss", content:"I cooked mum's recipe today. It wasn't the same, but the kitchen smelled like her for a while.", createdAt:Date.now()-58*60_000, expiresAt:Date.now()+10*86_400_000, reactions:{love:51,hug:43,understand:28,strength:13}, mine:[], replyCount:6, isExample:true },
-  { id:"example-29", category:"Loss", content:"Our dog used to wait at the gate. I still slow down there.", createdAt:Date.now()-12*3_600_000, expiresAt:Date.now()+4*86_400_000, reactions:{love:45,hug:39,understand:31,strength:8}, mine:[], replyCount:4, isExample:true },
-  { id:"example-30", category:"Loss", content:"I laughed today for the first time since the funeral, then felt guilty. I think he'd have laughed too.", createdAt:Date.now()-31*60_000, expiresAt:Date.now()+8*86_400_000, reactions:{love:36,hug:41,understand:34,strength:18}, mine:[], replyCount:5, isExample:true },
-  { id:"example-31", category:"Money", content:"I said I wasn't hungry. I was. It was ten days to payday.", createdAt:Date.now()-19*60_000, expiresAt:Date.now()+7*86_400_000, reactions:{love:27,hug:36,understand:49,strength:16}, mine:[], replyCount:0, isExample:true },
-  { id:"example-32", category:"Money", content:"Everyone thinks I'm doing well because of my photos. I borrowed those shoes.", createdAt:Date.now()-10*3_600_000, expiresAt:Date.now()+15*86_400_000, reactions:{love:22,hug:29,understand:44,strength:11}, mine:[], replyCount:3, isExample:true },
-  { id:"example-33", category:"Money", content:"I want to help at home, but I can barely carry myself right now.", createdAt:Date.now()-14*60_000, expiresAt:Date.now()+9*86_400_000, reactions:{love:30,hug:37,understand:41,strength:20}, mine:[], replyCount:2, isExample:true },
-  { id:"example-34", category:"Money", content:"I check my balance with one eye closed, as if that changes it.", createdAt:Date.now()-3*3_600_000, expiresAt:Date.now()+12*86_400_000, reactions:{love:18,hug:24,understand:47,strength:14}, mine:[], replyCount:0, isExample:true },
-  { id:"example-35", category:"Money", content:"I finished paying off a debt today. Nobody knew about it, so I'm telling you.", createdAt:Date.now()-44*60_000, expiresAt:Date.now()+20*86_400_000, reactions:{love:40,hug:17,understand:20,strength:38}, mine:[], replyCount:9, isExample:true },
-  { id:"example-36", category:"Wins", content:"I got out of bed, showered and went for a walk. A month ago that felt impossible.", createdAt:Date.now()-9*60_000, expiresAt:Date.now()+13*86_400_000, reactions:{love:38,hug:34,understand:25,strength:42}, mine:[], replyCount:6, isExample:true },
-  { id:"example-37", category:"Wins", content:"I said no without giving five reasons.", createdAt:Date.now()-25*60_000, expiresAt:Date.now()+16*86_400_000, reactions:{love:29,hug:18,understand:22,strength:49}, mine:[], replyCount:5, isExample:true },
-  { id:"example-38", category:"Wins", content:"I started again at something I'd quit. Slowly, but I started.", createdAt:Date.now()-38*60_000, expiresAt:Date.now()+11*86_400_000, reactions:{love:43,hug:25,understand:24,strength:46}, mine:[], replyCount:7, isExample:true },
-  { id:"example-39", category:"Wins", content:"I told someone the truth about how I've been. They didn't run.", createdAt:Date.now()-6*3_600_000, expiresAt:Date.now()+14*86_400_000, reactions:{love:35,hug:43,understand:30,strength:39}, mine:[], replyCount:4, isExample:true },
-  { id:"example-40", category:"Wins", content:"Today was ordinary and calm. I used to think that was boring. Now it feels like a gift.", createdAt:Date.now()-17*60_000, expiresAt:Date.now()+18*86_400_000, reactions:{love:48,hug:21,understand:27,strength:33}, mine:[], replyCount:8, isExample:true },
-  { id:"example-41", category:"Spiritual", content:"I still pray, but lately it feels like talking into a quiet room. I'm not ready to stop.", createdAt:Date.now()-32*60_000, expiresAt:Date.now()+9*86_400_000, reactions:{love:31,hug:28,understand:45,strength:19}, mine:[], replyCount:3, isExample:true },
-  { id:"example-42", category:"Spiritual", content:"I have questions about my faith that I'm scared to ask anyone at church or home.", createdAt:Date.now()-7*3_600_000, expiresAt:Date.now()+13*86_400_000, reactions:{love:26,hug:23,understand:48,strength:16}, mine:[], replyCount:2, isExample:true },
-  { id:"example-43", category:"Spiritual", content:"I walked into a service late and sat at the back. I cried through one song and left lighter.", createdAt:Date.now()-50*60_000, expiresAt:Date.now()+17*86_400_000, reactions:{love:44,hug:39,understand:29,strength:27}, mine:[], replyCount:6, isExample:true },
-  { id:"example-44", category:"Spiritual", content:"I'm not sure what I believe anymore. Sitting outside in the early morning is the closest I get to peace.", createdAt:Date.now()-11*3_600_000, expiresAt:Date.now()+8*86_400_000, reactions:{love:33,hug:31,understand:50,strength:21}, mine:[], replyCount:4, isExample:true },
-  { id:"example-45", category:"Spiritual", content:"Something I'd prayed about for two years finally happened. I almost forgot to say thank you, so I'm saying it now.", createdAt:Date.now()-27*60_000, expiresAt:Date.now()+21*86_400_000, reactions:{love:52,hug:24,understand:18,strength:36}, mine:[], replyCount:10, isExample:true },
+  { id:"example-1", category:"School", content:"I failed the unit I studied hardest for. My parents think I'm doing fine, and every call home makes the lie a bit heavier.", createdAt:Date.now()-13*60_000, expiresAt:Date.now()+8*86_400_000, reactions:{feel:18,hug:12,proud:27}, mine:[], replyCount:0, isExample:true },
+  { id:"example-2", category:"School", content:"Everyone in my class seems to understand coding except me. I nod, copy the notes, then stare at a blank screen at night.", createdAt:Date.now()-51*60_000, expiresAt:Date.now()+2*86_400_000, reactions:{feel:32,hug:21,proud:19}, mine:[], replyCount:0, isExample:true },
+  { id:"example-3", category:"School", content:"I might defer this semester because of fees. I keep telling friends I'm just busy.", createdAt:Date.now()-2*3_600_000, expiresAt:Date.now()+17*86_400_000, reactions:{feel:9,hug:6,proud:24}, mine:[], replyCount:5, isExample:true },
+  { id:"example-4", category:"School", content:"I graduated last week and clapped for myself in the mirror. Nobody from home could make it. I'm proud and lonely at once.", createdAt:Date.now()-5*3_600_000, expiresAt:Date.now()+5*86_400_000, reactions:{feel:41,hug:14,proud:36}, mine:[], replyCount:0, isExample:true },
+  { id:"example-5", category:"School", content:"I asked a question in class today after a whole term of silence. My voice shook, but I did it.", createdAt:Date.now()-8*60_000, expiresAt:Date.now()+12*86_400_000, reactions:{feel:26,hug:8,proud:12}, mine:[], replyCount:8, isExample:true },
+  { id:"example-6", category:"Work", content:"Sixty applications, two replies, both no. I still iron my shirt some mornings so I feel like someone with somewhere to go.", createdAt:Date.now()-70*60_000, expiresAt:Date.now()+3*86_400_000, reactions:{feel:22,hug:17,proud:15}, mine:[], replyCount:1, isExample:true },
+  { id:"example-7", category:"Work", content:"My boss praised a colleague for my idea. I smiled. I've replayed it all week.", createdAt:Date.now()-3*3_600_000, expiresAt:Date.now()+9*86_400_000, reactions:{feel:13,hug:19,proud:31}, mine:[], replyCount:0, isExample:true },
+  { id:"example-8", category:"Work", content:"I got the job and I'm terrified they'll discover they chose wrong.", createdAt:Date.now()-9*3_600_000, expiresAt:Date.now()+6*86_400_000, reactions:{feel:38,hug:29,proud:26}, mine:[], replyCount:11, isExample:true },
+  { id:"example-9", category:"Work", content:"My small business had zero sales today. I don't know if I'm being patient or foolish.", createdAt:Date.now()-26*60_000, expiresAt:Date.now()+14*86_400_000, reactions:{feel:15,hug:11,proud:18}, mine:[], replyCount:0, isExample:true },
+  { id:"example-10", category:"Work", content:"I earned my first salary and sent my mum some. She cried on the phone, and then I did too.", createdAt:Date.now()-4*3_600_000, expiresAt:Date.now()+4*86_400_000, reactions:{feel:44,hug:21,proud:8}, mine:[], replyCount:6, isExample:true },
+  { id:"example-11", category:"Family", content:"I'm the firstborn. Everyone brings me their problems and I don't know where to take mine.", createdAt:Date.now()-34*60_000, expiresAt:Date.now()+11*86_400_000, reactions:{feel:28,hug:24,proud:14}, mine:[], replyCount:3, isExample:true },
+  { id:"example-12", category:"Family", content:"Dad and I only talk about football. I wish one of us knew how to start something else.", createdAt:Date.now()-18*3_600_000, expiresAt:Date.now()+7*86_400_000, reactions:{feel:24,hug:31,proud:42}, mine:[], replyCount:0, isExample:true },
+  { id:"example-13", category:"Family", content:"My parents argue quietly now. Somehow that scares me more than the shouting.", createdAt:Date.now()-21*60_000, expiresAt:Date.now()+10*86_400_000, reactions:{feel:33,hug:19,proud:38}, mine:[], replyCount:4, isExample:true },
+  { id:"example-14", category:"Family", content:"I moved to the city and miss the noise I used to complain about.", createdAt:Date.now()-6*3_600_000, expiresAt:Date.now()+13*86_400_000, reactions:{feel:35,hug:27,proud:22}, mine:[], replyCount:2, isExample:true },
+  { id:"example-15", category:"Family", content:"My little sister said she wants to be like me. I'm trying to become someone worth copying.", createdAt:Date.now()-42*60_000, expiresAt:Date.now()+16*86_400_000, reactions:{feel:48,hug:18,proud:16}, mine:[], replyCount:7, isExample:true },
+  { id:"example-16", category:"Relationships", content:"We didn't fight. We just replied slower and slower until there was nothing left to answer.", createdAt:Date.now()-29*60_000, expiresAt:Date.now()+6*86_400_000, reactions:{feel:37,hug:31,proud:44}, mine:[], replyCount:6, isExample:true },
+  { id:"example-17", category:"Relationships", content:"I like my best friend, and I'd rather ache than lose them.", createdAt:Date.now()-7*3_600_000, expiresAt:Date.now()+8*86_400_000, reactions:{feel:29,hug:35,proud:41}, mine:[], replyCount:5, isExample:true },
+  { id:"example-18", category:"Relationships", content:"It's been eight months and I still save memes to send you.", createdAt:Date.now()-11*60_000, expiresAt:Date.now()+15*86_400_000, reactions:{feel:42,hug:26,proud:30}, mine:[], replyCount:0, isExample:true },
+  { id:"example-19", category:"Relationships", content:"I apologised first this time. It was hard, and it was worth it.", createdAt:Date.now()-48*60_000, expiresAt:Date.now()+9*86_400_000, reactions:{feel:25,hug:20,proud:19}, mine:[], replyCount:3, isExample:true },
+  { id:"example-20", category:"Relationships", content:"Someone asked if I got home safe. I didn't know how much I'd missed being asked.", createdAt:Date.now()-2*3_600_000, expiresAt:Date.now()+11*86_400_000, reactions:{feel:39,hug:33,proud:28}, mine:[], replyCount:2, isExample:true },
+  { id:"example-21", category:"Friendship", content:"I'm the friend who plans everything. I stopped for a month and my phone went quiet.", createdAt:Date.now()-16*60_000, expiresAt:Date.now()+7*86_400_000, reactions:{feel:31,hug:27,proud:36}, mine:[], replyCount:0, isExample:true },
+  { id:"example-22", category:"Friendship", content:"Everyone's lives are moving: weddings, jobs, travel. I'm happy for them and I feel left at the stage.", createdAt:Date.now()-4*3_600_000, expiresAt:Date.now()+12*86_400_000, reactions:{feel:20,hug:32,proud:43}, mine:[], replyCount:4, isExample:true },
+  { id:"example-23", category:"Friendship", content:"I laughed all evening, got home and felt empty. I don't know why.", createdAt:Date.now()-1*3_600_000, expiresAt:Date.now()+5*86_400_000, reactions:{feel:16,hug:38,proud:46}, mine:[], replyCount:0, isExample:true },
+  { id:"example-24", category:"Friendship", content:"An old friend called after three years. We picked up like it was Tuesday.", createdAt:Date.now()-36*60_000, expiresAt:Date.now()+14*86_400_000, reactions:{feel:47,hug:30,proud:21}, mine:[], replyCount:5, isExample:true },
+  { id:"example-25", category:"Friendship", content:"I want to tell my friends I'm struggling, but I'm known as the funny one.", createdAt:Date.now()-8*3_600_000, expiresAt:Date.now()+3*86_400_000, reactions:{feel:23,hug:40,proud:48}, mine:[], replyCount:0, isExample:true },
+  { id:"example-26", category:"Loss", content:"I still have my grandmother's number. I'm not ready for my phone to forget her.", createdAt:Date.now()-22*60_000, expiresAt:Date.now()+18*86_400_000, reactions:{feel:46,hug:50,proud:39}, mine:[], replyCount:8, isExample:true },
+  { id:"example-27", category:"Loss", content:"People stopped asking after a month. I hadn't stopped missing him.", createdAt:Date.now()-5*3_600_000, expiresAt:Date.now()+6*86_400_000, reactions:{feel:34,hug:44,proud:52}, mine:[], replyCount:7, isExample:true },
+  { id:"example-28", category:"Loss", content:"I cooked mum's recipe today. It wasn't the same, but the kitchen smelled like her for a while.", createdAt:Date.now()-58*60_000, expiresAt:Date.now()+10*86_400_000, reactions:{feel:51,hug:43,proud:28}, mine:[], replyCount:6, isExample:true },
+  { id:"example-29", category:"Loss", content:"Our dog used to wait at the gate. I still slow down there.", createdAt:Date.now()-12*3_600_000, expiresAt:Date.now()+4*86_400_000, reactions:{feel:45,hug:39,proud:31}, mine:[], replyCount:4, isExample:true },
+  { id:"example-30", category:"Loss", content:"I laughed today for the first time since the funeral, then felt guilty. I think he'd have laughed too.", createdAt:Date.now()-31*60_000, expiresAt:Date.now()+8*86_400_000, reactions:{feel:36,hug:41,proud:34}, mine:[], replyCount:5, isExample:true },
+  { id:"example-31", category:"Money", content:"I said I wasn't hungry. I was. It was ten days to payday.", createdAt:Date.now()-19*60_000, expiresAt:Date.now()+7*86_400_000, reactions:{feel:27,hug:36,proud:49}, mine:[], replyCount:0, isExample:true },
+  { id:"example-32", category:"Money", content:"Everyone thinks I'm doing well because of my photos. I borrowed those shoes.", createdAt:Date.now()-10*3_600_000, expiresAt:Date.now()+15*86_400_000, reactions:{feel:22,hug:29,proud:44}, mine:[], replyCount:3, isExample:true },
+  { id:"example-33", category:"Money", content:"I want to help at home, but I can barely carry myself right now.", createdAt:Date.now()-14*60_000, expiresAt:Date.now()+9*86_400_000, reactions:{feel:30,hug:37,proud:41}, mine:[], replyCount:2, isExample:true },
+  { id:"example-34", category:"Money", content:"I check my balance with one eye closed, as if that changes it.", createdAt:Date.now()-3*3_600_000, expiresAt:Date.now()+12*86_400_000, reactions:{feel:18,hug:24,proud:47}, mine:[], replyCount:0, isExample:true },
+  { id:"example-35", category:"Money", content:"I finished paying off a debt today. Nobody knew about it, so I'm telling you.", createdAt:Date.now()-44*60_000, expiresAt:Date.now()+20*86_400_000, reactions:{feel:40,hug:17,proud:20}, mine:[], replyCount:9, isExample:true },
+  { id:"example-36", category:"Wins", content:"I got out of bed, showered and went for a walk. A month ago that felt impossible.", createdAt:Date.now()-9*60_000, expiresAt:Date.now()+13*86_400_000, reactions:{feel:38,hug:34,proud:25}, mine:[], replyCount:6, isExample:true },
+  { id:"example-37", category:"Wins", content:"I said no without giving five reasons.", createdAt:Date.now()-25*60_000, expiresAt:Date.now()+16*86_400_000, reactions:{feel:29,hug:18,proud:22}, mine:[], replyCount:5, isExample:true },
+  { id:"example-38", category:"Wins", content:"I started again at something I'd quit. Slowly, but I started.", createdAt:Date.now()-38*60_000, expiresAt:Date.now()+11*86_400_000, reactions:{feel:43,hug:25,proud:24}, mine:[], replyCount:7, isExample:true },
+  { id:"example-39", category:"Wins", content:"I told someone the truth about how I've been. They didn't run.", createdAt:Date.now()-6*3_600_000, expiresAt:Date.now()+14*86_400_000, reactions:{feel:35,hug:43,proud:30}, mine:[], replyCount:4, isExample:true },
+  { id:"example-40", category:"Wins", content:"Today was ordinary and calm. I used to think that was boring. Now it feels like a gift.", createdAt:Date.now()-17*60_000, expiresAt:Date.now()+18*86_400_000, reactions:{feel:48,hug:21,proud:27}, mine:[], replyCount:8, isExample:true },
+  { id:"example-41", category:"Spiritual", content:"I still pray, but lately it feels like talking into a quiet room. I'm not ready to stop.", createdAt:Date.now()-32*60_000, expiresAt:Date.now()+9*86_400_000, reactions:{feel:31,hug:28,proud:45}, mine:[], replyCount:3, isExample:true },
+  { id:"example-42", category:"Spiritual", content:"I have questions about my faith that I'm scared to ask anyone at church or home.", createdAt:Date.now()-7*3_600_000, expiresAt:Date.now()+13*86_400_000, reactions:{feel:26,hug:23,proud:48}, mine:[], replyCount:2, isExample:true },
+  { id:"example-43", category:"Spiritual", content:"I walked into a service late and sat at the back. I cried through one song and left lighter.", createdAt:Date.now()-50*60_000, expiresAt:Date.now()+17*86_400_000, reactions:{feel:44,hug:39,proud:29}, mine:[], replyCount:6, isExample:true },
+  { id:"example-44", category:"Spiritual", content:"I'm not sure what I believe anymore. Sitting outside in the early morning is the closest I get to peace.", createdAt:Date.now()-11*3_600_000, expiresAt:Date.now()+8*86_400_000, reactions:{feel:33,hug:31,proud:50}, mine:[], replyCount:4, isExample:true },
+  { id:"example-45", category:"Spiritual", content:"Something I'd prayed about for two years finally happened. I almost forgot to say thank you, so I'm saying it now.", createdAt:Date.now()-27*60_000, expiresAt:Date.now()+21*86_400_000, reactions:{feel:52,hug:24,proud:18}, mine:[], replyCount:10, isExample:true },
 ];
 
 const topicQuotes: Record<Category, string> = {
@@ -114,10 +112,10 @@ function remainingTime(timestamp: number) {
 }
 function moodForPost(post: Post): Mood {
   if (post.mood) return post.mood;
-  if (["Loss", "School", "Money"].includes(post.category)) return "Sad";
-  if (["Work", "Relationships", "Family"].includes(post.category)) return "Anxious";
-  if (["Wins", "Spiritual"].includes(post.category)) return "Hopeful";
-  return "Calm";
+  if (["Loss", "School", "Money"].includes(post.category)) return "heavy";
+  if (["Work", "Relationships", "Family"].includes(post.category)) return "angry";
+  if (["Wins", "Spiritual"].includes(post.category)) return "hopeful";
+  return "okay";
 }
 
 export default function Home() {
@@ -129,11 +127,10 @@ export default function Home() {
   const [content, setContent] = useState("");
   const [category, setCategory] = useState<Category>("School");
   const [warning, setWarning] = useState("");
-  const [mood, setMood] = useState<Mood>("Calm");
-  const [lifespan, setLifespan] = useState("30 days");
+  const [mood, setMood] = useState<Mood>("okay");
+  const [lifespan, setLifespan] = useState("24 hours");
   const [customDate, setCustomDate] = useState("");
   const [showWarning, setShowWarning] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [notice, setNotice] = useState("");
   const [mobileNav, setMobileNav] = useState(false);
   const [followedTopics, setFollowedTopics] = useState<Category[]>(["Relationships"]);
@@ -145,12 +142,31 @@ export default function Home() {
   const [loadingFeed, setLoadingFeed] = useState(true);
   const [newPostsWaiting, setNewPostsWaiting] = useState(false);
   const [crisisNotice, setCrisisNotice] = useState(false);
+  const [breathOpen, setBreathOpen] = useState(false);
+  const [ambientOn, setAmbientOn] = useState(false);
+  const [reportPostId, setReportPostId] = useState("");
+  const [cursorGlow, setCursorGlow] = useState({ x: -100, y: -100 });
   const loadSentinel = useRef<HTMLDivElement>(null);
   const holdTimer = useRef<number | null>(null);
   const [artTilt, setArtTilt] = useState({ x: 0, y: 0 });
   const [selectedSharePost, setSelectedSharePost] = useState<Post | null>(null);
   const [shareCardUrl, setShareCardUrl] = useState("");
   const [shareCardBlob, setShareCardBlob] = useState<Blob | null>(null);
+  const [maximizedPost, setMaximizedPost] = useState<Post | null>(null);
+
+  useEffect(() => {
+    if (!maximizedPost) return;
+    const previousOverflow = document.body.style.overflow;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMaximizedPost(null);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [maximizedPost]);
 
   const rankedPosts = useMemo(() => {
     const safePosts = posts.filter((post) =>
@@ -225,22 +241,29 @@ export default function Home() {
     const trimmed = content.trim();
     if (!trimmed) return;
     const customExpiry = customDate ? new Date(customDate).getTime() : 0;
-    const duration = lifespans.find((item) => item.label === lifespan)?.ms ?? lifespans[4].ms;
+    const duration = lifespans.find((item) => item.label === lifespan)?.ms ?? 86_400_000;
     const expiresAt = lifespan === "Custom" && customExpiry > Date.now() ? customExpiry : Date.now() + duration;
     const atRisk = /\b(suicide|suicidal|self[- ]?harm|kill myself|end my life|hurt myself)\b/i.test(trimmed);
-    setPosts((current) => [{ id: crypto.randomUUID(), category, content: trimmed, createdAt: Date.now(), expiresAt, warning: warning || undefined, reactions: { love: 0, hug: 0, understand: 0, strength: 0 }, mine: [], replyCount: 0, atRisk, mood }, ...current]);
-    setContent(""); setWarning(""); setMood("Calm"); setShowWarning(false); setIsWriting(false); setFeedTab("For You"); setLoadedCount(10);
+    setPosts((current) => [{ id: crypto.randomUUID(), category, content: trimmed, createdAt: Date.now(), expiresAt, warning: warning || undefined, reactions: { feel: 0, hug: 0, proud: 0 }, mine: [], replyCount: 0, atRisk, mood }, ...current]);
+    setContent(""); setWarning(""); setMood("okay"); setShowWarning(false); setIsWriting(false); setFeedTab("For You"); setLoadedCount(10);
     if (atRisk) setCrisisNotice(true);
     else {
       setNotice("Your words are out there, and they'll be gone when their time comes.");
       window.setTimeout(() => setNotice(""), 4200);
     }
   };
-  const react = (postId: string, key: ReactionKey) => setPosts((current) => current.map((post) => {
-    if (post.id !== postId || post.expiresAt <= Date.now()) return post;
-    const wasAdded = post.mine.includes(key);
-    return { ...post, reactions: { ...post.reactions, [key]: post.reactions[key] + (wasAdded ? -1 : 1) }, mine: wasAdded ? post.mine.filter((item) => item !== key) : [...post.mine, key] };
-  }));
+  const react = (postId: string, key: ReactionKey) => {
+    setPosts((current) => current.map((post) => {
+      if (post.id !== postId || post.expiresAt <= Date.now()) return post;
+      const wasAdded = post.mine.includes(key);
+      return { ...post, reactions: { ...post.reactions, [key]: (post.reactions[key] ?? 0) + (wasAdded ? -1 : 1) }, mine: wasAdded ? post.mine.filter((item) => item !== key) : [...post.mine, key] };
+    }));
+    setMaximizedPost((current) => {
+      if (!current || current.id !== postId || current.expiresAt <= Date.now()) return current;
+      const wasAdded = current.mine.includes(key);
+      return { ...current, reactions: { ...current.reactions, [key]: (current.reactions[key] ?? 0) + (wasAdded ? -1 : 1) }, mine: wasAdded ? current.mine.filter((item) => item !== key) : [...current.mine, key] };
+    });
+  };
   const hidePost = (postId: string) => {
     setHiddenPosts((current) => [...current, postId]);
     setOpenPostMenu("");
@@ -350,26 +373,8 @@ export default function Home() {
 
   const feedQuote = feedTab === "Topics" && topic !== "All" ? topicQuotes[topic] : feedQuotes[feedTab];
 
-  useEffect(() => {
-    const savedTheme = window.localStorage.getItem("unsaid-theme");
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const applySavedTheme = (value: string | null) => setTheme(value === "dark" || (!value && media.matches) ? "dark" : "light");
-    applySavedTheme(savedTheme);
-    const handleSystemChange = (event: MediaQueryListEvent) => {
-      if (!window.localStorage.getItem("unsaid-theme")) setTheme(event.matches ? "dark" : "light");
-    };
-    media.addEventListener("change", handleSystemChange);
-    return () => media.removeEventListener("change", handleSystemChange);
-  }, []);
-
-  const toggleTheme = () => {
-    const nextTheme = theme === "light" ? "dark" : "light";
-    setTheme(nextTheme);
-    window.localStorage.setItem("unsaid-theme", nextTheme);
-  };
-
   return (
-    <main className={theme === "dark" ? "app dark" : "app"}>
+    <main className="app">
       <header className="topbar">
         <a className="brand" href="#home" aria-label="UNSAID home"><span className="brand-mark"><span /></span><span>unsaid<span className="brand-period">.</span></span></a>
         <nav className={mobileNav ? "nav nav-open" : "nav"} aria-label="Main navigation">
@@ -379,7 +384,6 @@ export default function Home() {
           <a className="nav-link" href="#about" onClick={() => setMobileNav(false)}>About</a>
         </nav>
         <div className="top-actions">
-          <button className="icon-button theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}>{theme === "light" ? <Moon size={18} /> : <Sun size={18} />}</button>
           <button className="write-button" onClick={() => setIsWriting(true)}><Plus size={17} strokeWidth={2.2} /><span>Let it out</span></button>
           <button className="icon-button mobile-menu" onClick={() => setMobileNav(!mobileNav)} aria-label="Toggle navigation">{mobileNav ? <X size={20} /> : <Menu size={20} />}</button>
         </div>
@@ -443,18 +447,17 @@ export default function Home() {
             ) : <AnimatePresence mode="popLayout">
               {visiblePosts.map((post, index) => (
                 <motion.article id={`post-${post.id}`} className="post" key={post.id} onPointerDown={() => startHold(post.id)} onPointerUp={endHold} onPointerCancel={endHold} onPointerLeave={endHold} onContextMenu={(event) => { event.preventDefault(); setOpenPostMenu(post.id); }} layout initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }} transition={{ duration: prefersReducedMotion ? 0 : 0.26, delay: prefersReducedMotion ? 0 : Math.min(index * 0.035, 0.14) }}>
-                  {index === 29 && <div className="gentle-break"><span>Take a breath</span><p>It’s okay to pause here.</p><div><button onClick={() => setNotice("Choose someone you'd like to send support to.")}>Send support</button><button onClick={() => setIsWriting(true)}>Write</button><button onClick={() => setLoadedCount((count) => count + 10)}>Keep reading</button></div></div>}
                   <div className="post-top"><div className="post-meta"><span className={`category-dot category-${post.category.toLowerCase()}`} /><span className="post-category">{post.category}</span><span className={`mood-tag mood-${moodForPost(post).toLowerCase()}`}>{moodForPost(post)}</span><span className="meta-separator">·</span><span>{relativeTime(post.createdAt)}</span>{post.isExample && <><span className="meta-separator">·</span><span className="example-label">Example</span></>}</div><div className="post-expiry"><Clock3 size={13} /> {remainingTime(post.expiresAt)}</div></div>
                   {post.warning && !showWarning && <button className="warning-cover" onClick={() => setShowWarning(true)}><Eye size={15} /> Content note: {post.warning}<span>Show post</span></button>}
                   {(!post.warning || showWarning) && <p className="post-content">{post.content}</p>}
                   <div className="post-bottom">
                     <div className="reaction-row">
-                      <button className={`reaction like-button ${post.mine.includes("love") ? "reacted" : ""}`} onClick={() => react(post.id, "love")} aria-label={`Like post, ${post.reactions.love} likes`} title="Like">
-                        <Heart className="heart-icon" size={18} fill={post.mine.includes("love") ? "currentColor" : "none"} strokeWidth={1.8} />
-                        <span className="reaction-count">{post.reactions.love}</span>
+                      <button className={`reaction like-button ${post.mine.includes("feel") ? "reacted" : ""}`} onClick={() => react(post.id, "feel")} aria-label={`Like post, ${post.reactions.feel} likes`} title="Like">
+                        <Heart className="heart-icon" size={18} fill={post.mine.includes("feel") ? "currentColor" : "none"} strokeWidth={1.8} />
+                        <span className="reaction-count">{post.reactions.feel}</span>
                       </button>
                     </div>
-                    <div className="post-actions"><button className="share-button" onClick={() => sharePost(post)} aria-label="Share this post"><Share2 size={14} /></button><button className="post-menu-button" onClick={() => setOpenPostMenu(openPostMenu === post.id ? "" : post.id)} aria-label="Post options">•••</button></div>
+                    <div className="post-actions"><button className="share-button" onClick={() => sharePost(post)} aria-label="Share this post"><Share2 size={14} /></button><button className="maximize-button" onClick={() => setMaximizedPost(post)} aria-label="Maximize this post" title="Maximize post"><Maximize2 size={14} /></button><button className="post-menu-button" onClick={() => setOpenPostMenu(openPostMenu === post.id ? "" : post.id)} aria-label="Post options">•••</button></div>
                     {openPostMenu === post.id && <div className="post-menu"><button onClick={() => hidePost(post.id)}>Hide post</button><button onClick={() => muteTopic(post.category)}>Mute {post.category}</button><button className="post-menu-report" onClick={() => reportPost(post.id)}><Flag size={12} /> Report post</button></div>}
                   </div>
                 </motion.article>
@@ -467,7 +470,7 @@ export default function Home() {
           </div>
         </div>
       </section>
-      <footer id="about"><a className="brand footer-brand" href="#home"><span className="brand-mark"><span /></span><span>unsaid<span className="brand-period">.</span></span></a><span className="footer-line">A space to let it out. A little less alone.</span><span className="footer-note"><ShieldCheck size={14} /> Your words are yours, and only for a while.</span></footer>
+      <footer id="about"><a className="brand footer-brand" href="#home"><span className="brand-mark"><span /></span><span>unsaid<span className="brand-period">.</span></span></a><span className="footer-line">A space to let it out. A little less alone.</span></footer>
 
       <AnimatePresence>{isWriting && <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setIsWriting(false); }}>
         <motion.section className="write-modal" role="dialog" aria-modal="true" aria-labelledby="write-title" initial={{ opacity: 0, y: 22, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16, scale: 0.98 }} transition={{ duration: 0.24 }}>
@@ -478,9 +481,9 @@ export default function Home() {
           <div className="form-row"><span className="form-label">This is about</span><div className="category-pills">{categories.map((item) => <button key={item} className={`category-pill ${category === item ? "chosen" : ""}`} onClick={() => setCategory(item)}>{item}</button>)}</div></div>
           <div className="form-row warning-row"><div><span className="form-label">Content note</span><span className="form-hint">Optional, if it helps others feel ready.</span></div><button className={`toggle ${warning ? "toggle-on" : ""}`} onClick={() => setWarning(warning ? "" : "Sensitive topic")} aria-label="Toggle content note"><span /></button></div>
           {warning && <input className="warning-input" value={warning} onChange={(event) => setWarning(event.target.value)} maxLength={64} aria-label="Content note text" />}
-          <div className="form-row expiry-row"><div><span className="form-label">Your words will stay for</span><span className="form-hint">Then they’re gone. No archive.</span></div><select className="expiry-select" value={lifespan} onChange={(event) => setLifespan(event.target.value)} aria-label="Choose expiration"><option>24 hours</option><option>3 days</option><option>7 days</option><option>14 days</option><option>30 days</option><option>Custom</option></select></div>
+          <div className="form-row expiry-row"><div><span className="form-label">Your words will stay for</span><span className="form-hint">Then they’re gone. No archive.</span></div><select className="expiry-select" value={lifespan} onChange={(event) => setLifespan(event.target.value)} aria-label="Choose expiration"><option>1 hour</option><option>24 hours</option><option>7 days</option><option>Custom</option></select></div>
           {lifespan === "Custom" && <input type="datetime-local" className="warning-input date-input" value={customDate} onChange={(event) => setCustomDate(event.target.value)} min={new Date().toISOString().slice(0, 16)} aria-label="Custom expiration date and time" />}
-          <div className="form-row"><span className="form-label">How does this feel?</span><div className="mood-pills">{(["Sad", "Anxious", "Hopeful", "Calm"] as Mood[]).map((item) => <button key={item} type="button" className={`mood-option mood-${item.toLowerCase()} ${mood === item ? "chosen" : ""}`} onClick={() => setMood(item)}>{item}</button>)}</div></div>
+          <div className="form-row"><span className="form-label">How does this feel?</span><div className="mood-pills">{(["heavy", "angry", "numb", "okay", "hopeful"] as Mood[]).map((item) => <button key={item} type="button" className={`mood-option mood-${item.toLowerCase()} ${mood === item ? "chosen" : ""}`} onClick={() => setMood(item)}>{item}</button>)}</div></div>
           <button className="publish-button" disabled={!content.trim()} onClick={publish}><Send size={16} /> Publish anonymously</button>
           <div className="modal-privacy"><ShieldCheck size={14} /> No account. No identity. Just your words.</div>
         </motion.section>
@@ -492,6 +495,22 @@ export default function Home() {
         </motion.section>
       </motion.div>}</AnimatePresence>
       <button className="floating-post-button" onClick={() => setIsWriting(true)} aria-label="Write an anonymous post"><Plus size={18} strokeWidth={2.2} /><span>Let it out</span></button>
+
+      <AnimatePresence>{maximizedPost && <motion.div className="maximized-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setMaximizedPost(null); }}>
+        <motion.article className="maximized-post" role="dialog" aria-modal="true" aria-label="Maximized post" initial={{ opacity: 0, y: 18, scale: 0.975 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.985 }} transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}>
+          <div className="maximized-post-top">
+            <div className="post-meta"><span className={`category-dot category-${maximizedPost.category.toLowerCase()}`} /><span className="post-category">{maximizedPost.category}</span><span className={`mood-tag mood-${moodForPost(maximizedPost).toLowerCase()}`}>{moodForPost(maximizedPost)}</span><span className="meta-separator">·</span><span>{relativeTime(maximizedPost.createdAt)}</span></div>
+            <button className="icon-button close-button" onClick={() => setMaximizedPost(null)} aria-label="Close maximized post"><X size={19} /></button>
+          </div>
+          <p className="maximized-post-content">{maximizedPost.content}</p>
+          <div className="maximized-post-bottom">
+            <button className={`reaction like-button ${maximizedPost.mine.includes("feel") ? "reacted" : ""}`} onClick={() => react(maximizedPost.id, "feel")} aria-label={`Like post, ${maximizedPost.reactions.feel} likes`}>
+              <Heart className="heart-icon" size={18} fill={maximizedPost.mine.includes("feel") ? "currentColor" : "none"} strokeWidth={1.8} /><span className="reaction-count">{maximizedPost.reactions.feel}</span>
+            </button>
+            <span className="post-expiry"><Clock3 size={13} /> {remainingTime(maximizedPost.expiresAt)}</span>
+          </div>
+        </motion.article>
+      </motion.div>}</AnimatePresence>
     </main>
   );
 }
