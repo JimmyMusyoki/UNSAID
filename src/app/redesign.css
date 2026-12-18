@@ -67,8 +67,11 @@ select:focus-visible {
 }
 
 .topbar {
-  position: sticky;
+  position: fixed;
   top: 8px;
+  left: 50%;
+  width: calc(100% - 32px);
+  transform: translateX(-50%);
   z-index: 100;
   background: color-mix(in srgb, var(--bg) 88%, transparent);
   border-bottom-color: var(--border);
@@ -605,6 +608,14 @@ select:focus-visible {
 
   .hero-art {
     opacity: .38;
+  }
+
+  .topbar {
+    top: 6px;
+  }
+
+  .hero {
+    margin-top: 64px;
   }
 }
 
